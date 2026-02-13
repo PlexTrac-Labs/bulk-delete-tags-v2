@@ -1,0 +1,96 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Help",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--help"
+            ],
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Dry Run - All Objects",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--csv-file", "sample_tags.csv",
+                "--objects", "all",
+                "--dry-run"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Dry Run - Clients Only",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--csv-file", "sample_tags.csv",
+                "--objects", "clients",
+                "--dry-run"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Dry Run - Multiple Objects",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--csv-file", "sample_tags.csv",
+                "--objects", "clients,assets,reports",
+                "--dry-run"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Dry Run - Ignore Tenant Cleanup",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--csv-file", "sample_tags.csv",
+                "--objects", "all",
+                "--dry-run",
+                "--ignore-tenant-cleanup"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Live Run - All Objects",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--csv-file", "sample_tags.csv",
+                "--objects", "all"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": true
+        },
+        {
+            "name": "Live Run - CLI Auth",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--csv-file", "sample_tags.csv",
+                "--objects", "clients",
+                "--instance-url", "https://yourinstance.plextrac.com",
+                "--username", "admin",
+                "--password", "yourpassword",
+                "--dry-run"
+            ],
+            "console": "integratedTerminal",
+            "justMyCode": true
+        }
+    ]
+}

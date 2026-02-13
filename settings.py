@@ -16,10 +16,10 @@ retries = 5
 
 # description of script that will be print line by line when the script is run
 script_info = ["====================================================================",
-               "= Base API Script                                                  =",
+               "= Bulk Tag Deletion Script v2                                   =",
                "=------------------------------------------------------------------=",
-               "= Use this script as a starting point to utilize existing          =",
-               "= funtionality when developing a script for the Plextrac API       =",
-               "=                                                                  =",
+               "= CSV-driven bulk tag deletion with intelligent tenant management=",
+               "= Supports: clients, assets, reports, findings, writeups           =",
+               "= CTEM instances: Coming soon                                     =",
                "===================================================================="
             ]
