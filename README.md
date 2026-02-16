@@ -97,10 +97,7 @@ pipenv run python main.py --csv-file tags.csv --objects all --dry-run
 - **reports**: Report objects with their tags
 - **findings**: Individual findings within reports
 - **writeups**: Writeup database entries
-
-### Future Support
-
-- **ctem_instances**: CTEM instances (placeholder for future API support)
+- **ctem_instances**: CTEM instances
 
 ## Tenant Tag Management
 
@@ -217,17 +214,3 @@ If operations fail:
 2. Review log file for specific error details
 3. Fix underlying issues (permissions, network, etc.)
 4. Re-run script with recovery file as input
-
-## Legacy Information
-
-The following files from the v1 script are preserved for reference:
-- `main from v1.py`: Original interactive tag management script
-- `README from v1 script.md`: Original documentation
-
-## Support
-
-For issues or questions:
-1. Check the log file for detailed error messages
-2. Verify CSV format matches specifications
-3. Ensure proper permissions in Plextrac instance
-4. Review configuration file settings
