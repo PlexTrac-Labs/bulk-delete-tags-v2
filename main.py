@@ -240,26 +240,10 @@ def load_objects_for_deletion(selected_object_types: List[str], auth: Auth) -> O
     # Load findings if needed (loaded from reports)
     if 'findings' in selected_object_types and not results.load_errors['reports']:
         log.info('Loading findings from reports...')
-        total_findings = 0
-        for report in results.reports:
-            if report.get('findings', 0) > 0:
-                findings = []
-                success = data_utils.get_page_of_report_findings(
-                    report['client_id'], 
-                    report['id'], 
-                    page=0,
-                    auth=auth, 
-                    findings=findings
-                )
-                if success:
-                    results.findings.extend(findings)
-                    total_findings += len(findings)
-                else:
-                    results.load_errors['findings'] = True
-                    log.warning(f'Failed to load findings from report {report["name"]}')
-        
-        if not results.load_errors['findings']:
-            log.info(f'Loaded {total_findings} findings from reports')
+        success = data_utils.get_page_of_findings(results.reports, findings=results.findings, auth=auth)
+        results.load_errors['findings'] = not success
+        if success:
+            log.info(f'Loaded {len(results.findings)} findings from reports')
         else:
             log.error('Some findings failed to load')
     

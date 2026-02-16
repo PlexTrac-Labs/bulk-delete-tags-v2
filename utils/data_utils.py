@@ -9,6 +9,18 @@ from utils.auth_handler import Auth
 import utils.input_utils as input
 import api
 
+def format_duration(seconds: float) -> str:
+    """Format seconds into human-readable string like 0h0m0s"""
+    if seconds < 60:
+        return f"{int(seconds)}s"
+    minutes = int(seconds // 60)
+    remaining_seconds = int(seconds % 60)
+    if minutes < 60:
+        return f"{minutes}m{remaining_seconds}s"
+    hours = minutes // 60
+    remaining_minutes = minutes % 60
+    return f"{hours}h{remaining_minutes}m{remaining_seconds}s"
+
 def get_page_of_clients(page: int = 0, clients: list = [], total_clients: int = -1, auth:Auth=None, _start_time: float = None, _spinner: binput.spinners.Spinner = None) -> bool:
     """
     Handles traversing pagination results to create a list of all items.
@@ -115,7 +127,7 @@ def get_page_of_clients(page: int = 0, clients: list = [], total_clients: int = 
         avg_time_per_item = elapsed / items_loaded
         remaining_items = total_clients - items_loaded
         eta_seconds = avg_time_per_item * remaining_items
-        eta_str = f"{int(eta_seconds)}s"
+        eta_str = format_duration(eta_seconds)
         _spinner = binput.spinners.Spinner(binput.spinners.DOTS, f"Loading clients... {items_loaded}/{total_clients} ({eta_str} remaining)")
         _spinner.start()
     
@@ -260,7 +272,7 @@ def get_page_of_reports(page: int, reports: list = [], total_reports: int = -1, 
         avg_time_per_item = elapsed / items_loaded
         remaining_items = total_reports - items_loaded
         eta_seconds = avg_time_per_item * remaining_items
-        eta_str = f"{int(eta_seconds)}s"
+        eta_str = format_duration(eta_seconds)
         _spinner = binput.spinners.Spinner(binput.spinners.DOTS, f"Loading reports... {items_loaded}/{total_reports} ({eta_str} remaining)")
         _spinner.start()
 
@@ -396,7 +408,7 @@ def get_page_of_assets(page: int = 0, assets: list = [], total_assets: int = -1,
         avg_time_per_item = elapsed / items_loaded
         remaining_items = total_assets - items_loaded
         eta_seconds = avg_time_per_item * remaining_items
-        eta_str = f"{int(eta_seconds)}s"
+        eta_str = format_duration(eta_seconds)
         _spinner = binput.spinners.Spinner(binput.spinners.DOTS, f"Loading assets... {items_loaded}/{total_assets} ({eta_str} remaining)")
         _spinner.start()
 
@@ -735,7 +747,7 @@ def get_page_of_report_findings(client_id: int, report_id: int, page: int = 0, f
         avg_time_per_item = elapsed / items_loaded
         remaining_items = total_findings - items_loaded
         eta_seconds = avg_time_per_item * remaining_items
-        eta_str = f"{int(eta_seconds)}s"
+        eta_str = format_duration(eta_seconds)
         _spinner = binput.spinners.Spinner(binput.spinners.DOTS, f"Loading findings... {items_loaded}/{total_findings} ({eta_str} remaining)")
         _spinner.start()
 
@@ -745,6 +757,65 @@ def get_page_of_report_findings(client_id: int, report_id: int, page: int = 0, f
     if _spinner:
         _spinner.stop()
     return True
+
+def get_page_of_findings(reports: list, findings: list = [], auth: Auth = None, _start_time: float = None, _spinner: binput.spinners.Spinner = None, _report_index: int = 0) -> bool:
+    """
+    Handles loading findings from all reports with pagination.
+    
+    :param reports: list of reports to load findings from
+    :type reports: list
+    :param findings: the list passed in will be added to, acts as return, defaults to []
+    :type findings: list, optional
+    :param auth: Auth object for API requests
+    :type auth: Auth
+    :return: boolean if all page requests were successful
+    :rtype: bool
+    """
+    is_first_call = _report_index == 0
+    if is_first_call:
+        _start_time = time.time()
+        _spinner = binput.spinners.Spinner(binput.spinners.DOTS, "Loading findings...")
+        _spinner.start()
+    
+    if _report_index >= len(reports):
+        if _spinner:
+            _spinner.stop()
+        return True
+    
+    report = reports[_report_index]
+    if report.get('findings', 0) == 0:
+        return get_page_of_findings(reports, findings, auth, _start_time, _spinner, _report_index + 1)
+    
+    page_findings = []
+    success = get_page_of_report_findings(
+        report['client_id'],
+        report['id'],
+        page=0,
+        auth=auth,
+        findings=page_findings
+    )
+    
+    if success:
+        findings.extend(page_findings)
+    else:
+        log.warning(f'Failed to load findings from report {report["name"]}')
+    
+    total_findings = len(findings)
+    elapsed = time.time() - _start_time
+    if total_findings > 0:
+        _spinner.stop()
+        estimated_total = 0
+        for r in reports:
+            estimated_total += r.get('findings', 0)
+        if total_findings < estimated_total:
+            avg_time_per_item = elapsed / total_findings
+            remaining_items = estimated_total - total_findings
+            eta_seconds = avg_time_per_item * remaining_items
+            eta_str = format_duration(eta_seconds)
+            _spinner = binput.spinners.Spinner(binput.spinners.DOTS, f"Loading findings... {total_findings}/{estimated_total} ({eta_str} remaining)")
+            _spinner.start()
+    
+    return get_page_of_findings(reports, findings, auth, _start_time, _spinner, _report_index + 1)
 
 def get_writeups(writeups: list = [], auth:Auth=None) -> bool:
     """
@@ -946,7 +1017,7 @@ def get_page_of_instances(page: int = 1, instances: list = [], total_instances: 
         avg_time_per_item = elapsed / items_loaded
         remaining_items = total_instances - items_loaded
         eta_seconds = avg_time_per_item * remaining_items
-        eta_str = f"{int(eta_seconds)}s"
+        eta_str = format_duration(eta_seconds)
         _spinner = binput.spinners.Spinner(binput.spinners.DOTS, f"Loading instances... {items_loaded}/{total_instances} ({eta_str} remaining)")
         _spinner.start()
 
