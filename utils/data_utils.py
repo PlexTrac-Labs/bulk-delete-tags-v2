@@ -932,7 +932,7 @@ def get_page_of_instances(page: int = 1, instances: list = [], total_instances: 
     :return: boolean if all page requests were successful
     :rtype: bool
     """
-    page_size = 10
+    page_size = 500
     # region - full structure of instance data response
     # {
     #     "cuid": "cm9ln012206mc0hh8f3rp63qi",
