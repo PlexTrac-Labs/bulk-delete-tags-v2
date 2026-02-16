@@ -153,7 +153,7 @@ def load_and_merge_config(cli_args, config_yaml: dict) -> TagDeletionConfig:
     
     # Parse object types
     if cli_args.objects == 'all':
-        config.object_types = ['clients', 'assets', 'reports', 'findings', 'writeups']
+        config.object_types = ['clients', 'assets', 'reports', 'findings', 'writeups', 'ctem_instances']
     else:
         valid_object_types = ['clients', 'assets', 'reports', 'findings', 'writeups', 'ctem_instances']
         config.object_types = [obj.strip() for obj in cli_args.objects.split(',') if obj.strip()]
@@ -163,12 +163,7 @@ def load_and_merge_config(cli_args, config_yaml: dict) -> TagDeletionConfig:
             log.critical(f'Invalid object types: {", ".join(invalid_types)}')
             log.critical(f'Valid object types: {", ".join(valid_object_types)}')
             exit()
-    
-    # Validate CTEM instances (placeholder for future)
-    if 'ctem_instances' in config.object_types:
-        log.warning('CTEM instances are not yet supported - will be skipped')
-        config.object_types.remove('ctem_instances')
-    
+
     if not config.object_types:
         log.critical('No valid object types specified')
         exit()
@@ -278,12 +273,15 @@ def load_objects_for_deletion(selected_object_types: List[str], auth: Auth) -> O
         else:
             log.error('Failed to load writeups')
     
-    # Load CTEM instances (placeholder for future)
+    # Load CTEM instances if needed
     if 'ctem_instances' in selected_object_types:
-        log.info('CTEM instances not yet supported - loading placeholder')
-        # TODO: Implement when CTEM APIs are available
-        # success = load_ctem_instances(auth=auth, instances=results.ctem_instances)
-        # results.load_errors['ctem_instances'] = not success
+        log.info('Loading CTEM instances...')
+        success = data_utils.get_page_of_instances(auth=auth, instances=results.ctem_instances)
+        results.load_errors['ctem_instances'] = not success
+        if success:
+            log.info(f'Loaded {len(results.ctem_instances)} CTEM instances')
+        else:
+            log.error('Failed to load CTEM instances')
     
     return results
 
@@ -298,16 +296,6 @@ def object_needs_tag_deletion(obj_tags: List[str], tags_to_find: List[str]) -> b
 def remove_tags_from_object(obj_tags: List[str], tags_to_remove: List[str]) -> List[str]:
     """Remove specified tags from object's tag list"""
     return [tag for tag in obj_tags if tag not in tags_to_remove]
-
-
-def handle_ctem_instances():
-    """Placeholder function for future CTEM instance handling"""
-    # TODO: Implement when CTEM APIs are available
-    # This should follow the same pattern as other object types:
-    # - Load CTEM instances
-    # - Check for tags to delete
-    # - Update instances with modified tags
-    pass
 
 
 def process_tag_deletions(config: TagDeletionConfig, objects: ObjectLoadResults, auth: Auth) -> OperationResults:
@@ -339,9 +327,9 @@ def process_tag_deletions(config: TagDeletionConfig, objects: ObjectLoadResults,
     if 'writeups' in config.object_types and objects.writeups:
         results = process_writeup_tag_deletions(config, objects.writeups, results, auth)
     
-    # Process CTEM instances (placeholder)
+    # Process CTEM instances
     if 'ctem_instances' in config.object_types and objects.ctem_instances:
-        handle_ctem_instances()
+        results = process_instance_tag_deletions(config, objects.ctem_instances, results, auth)
     
     return results
 
@@ -621,9 +609,61 @@ def process_writeup_tag_deletions(config: TagDeletionConfig, writeups: List[Dict
     return results
 
 
+def process_instance_tag_deletions(config: TagDeletionConfig, instances: List[Dict], results: OperationResults, auth: Auth) -> OperationResults:
+    """Process tag deletions for CTEM instance objects"""
+    metrics = IterationMetrics(len(instances))
+    log.info(f'Processing {len(instances)} CTEM instances...')
+    
+    for instance in instances:
+        try:
+            if not object_needs_tag_deletion(instance.get('tags', []), config.tags_to_delete):
+                log.debug(f'Instance {instance["title"]} has no tags to delete')
+                log.info(metrics.print_iter_metrics())
+                continue
+            
+            original_tags = instance.get('tags', []).copy()
+            new_tags = remove_tags_from_object(original_tags, config.tags_to_delete)
+            
+            if config.dry_run:
+                log.info(f'[DRY RUN] Would delete tags from instance {instance["title"]}: {[tag for tag in original_tags if tag in config.tags_to_delete]}')
+                results.successful_deletions['ctem_instances'].append({
+                    'object_id': instance['cuid'],
+                    'name': instance['title'],
+                    'removed_tags': [tag for tag in original_tags if tag in config.tags_to_delete]
+                })
+            else:
+                # Update instance
+                instance_update_payload = {"tags": new_tags}
+                response = api._ctem.instance.patch_instance(auth.base_url, auth.get_auth_headers(), instance['cuid'], instance_update_payload)
+                
+                if response.status_code == 200:
+                    results.successful_deletions['ctem_instances'].append({
+                        'object_id': instance['cuid'],
+                        'name': instance['title'],
+                        'removed_tags': [tag for tag in original_tags if tag in config.tags_to_delete]
+                    })
+                    log.success(f'Updated tags for instance {instance["title"]}')
+                else:
+                    raise Exception(f'API returned non-success status: {response.status_code}')
+        
+        except Exception as e:
+            log.exception(f'Failed to process instance {instance.get("title", "unknown")}: {e}')
+            results.failed_deletions['ctem_instances'].append({
+                'object_id': instance.get('cuid'),
+                'name': instance.get('title', 'unknown'),
+                'error': str(e),
+                'tags_attempted': instance.get('tags', [])
+            })
+            results.skipped_objects['ctem_instances'] += 1
+        
+        log.info(metrics.print_iter_metrics())
+    
+    return results
+
+
 def check_tag_existence_across_all_objects(tag: str, auth: Auth, target_objects: List[str]) -> bool:
     """Check if a tag exists across all object types (for tenant cleanup decision)"""
-    all_object_types = ['clients', 'assets', 'reports', 'findings', 'writeups']
+    all_object_types = ['clients', 'assets', 'reports', 'findings', 'writeups', 'ctem_instances']
     objects_to_check = list(set(all_object_types) - set(target_objects))
     
     # Load objects we didn't process to check for remaining tag instances
@@ -674,6 +714,14 @@ def check_tag_existence_across_all_objects(tag: str, auth: Auth, target_objects:
                             log.info(f"Tag '{tag}' still exists in writeup: {writeup['title']}")
                             return True
                             
+            elif obj_type == 'ctem_instances':
+                instances = []
+                if data_utils.get_page_of_instances(auth=auth, instances=instances):
+                    for instance in instances:
+                        if tag in instance.get('tags', []):
+                            log.info(f"Tag '{tag}' still exists in instance: {instance['title']}")
+                            return True
+                            
         except Exception as e:
             log.warning(f'Error checking {obj_type} for tag existence: {e}')
             # If we can't verify, be conservative and don't delete tenant tag
@@ -714,7 +762,7 @@ def process_tenant_tag_cleanup(config: TagDeletionConfig, results: OperationResu
             # Determine if we should delete the tenant tag
             should_delete_tenant_tag = False
             
-            if len(config.object_types) == 5:  # All object types were processed
+            if len(config.object_types) == 6:  # All object types were processed
                 # If we processed all object types, assume it's safe to delete
                 should_delete_tenant_tag = True
             else:
